@@ -201,7 +201,13 @@ export default function Home() {
           <div className="topbar-actions">
             <div className="searchbox">
               <span aria-hidden="true">?</span>
-              <input type="search" placeholder="Search events, guests, campaigns" value={query} onChange={(event) => setQuery(event.target.value)} />
+              <input
+                type="search"
+                placeholder="Search events, guests, campaigns"
+                aria-label="Search events, guests, and campaigns"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
             </div>
             <button className="icon-button" aria-label="Toggle density" title="Toggle density" onClick={() => setCompact((value) => !value)}>D</button>
             <button className="primary-button" disabled={!canCreateEvents} onClick={() => setShowModal(true)}>Create event</button>
@@ -221,19 +227,29 @@ export default function Home() {
       </main>
 
       {showModal && (
-        <div className="modal-backdrop" role="presentation">
-          <form className="modal-panel" onSubmit={addEvent}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(e) => e.target === e.currentTarget && setShowModal(false)}
+        >
+          <form
+            className="modal-panel"
+            onSubmit={addEvent}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-title"
+          >
             <div className="modal-header">
               <div>
                 <p className="eyebrow">New event</p>
-                <h2>Create an event</h2>
+                <h2 id="modal-title">Create an event</h2>
               </div>
-              <button className="icon-button" type="button" aria-label="Close" onClick={() => setShowModal(false)}>x</button>
+              <button className="icon-button" type="button" aria-label="Close" onClick={() => setShowModal(false)}>&times;</button>
             </div>
             <div className="form-grid">
               <label>
                 Event title
-                <input name="title" required placeholder="Founders Breakfast Lagos" />
+                <input name="title" required placeholder="Founders Breakfast Lagos" autoFocus />
               </label>
               <label>
                 Format
