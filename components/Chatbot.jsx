@@ -33,13 +33,32 @@ export default function Chatbot() {
       });
       const data = await response.json();
 
-      setMessages(prev => [...prev, { role: "assistant", content: data.reply, image: data.image }]);
+      setMessages(prev => [...prev, { role: "assistant", content: data.reply, image: data.image, data: data.data, action: data.action }]);
 
       if (data.action === "navigate" && data.target) {
         window.dispatchEvent(new CustomEvent("amanchi-navigate", { detail: data.target }));
+      } else if (data.action === "refresh-events") {
+        window.dispatchEvent(new CustomEvent("amanchi-refresh-events"));
       }
     } catch (error) {
       setMessages(prev => [...prev, { role: "assistant", content: "Sorry, I'm having trouble connecting right now." }]);
+    }
+  };
+
+  const sendEmail = async (emailData) => {
+    try {
+      setMessages(prev => [...prev, { role: "assistant", content: "Sending emails..." }]);
+      const response = await fetch("/api/emails", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(emailData)
+      });
+      const result = await response.json();
+      if (result.success) {
+        setMessages(prev => [...prev, { role: "assistant", content: "✅ Emails sent successfully!" }]);
+      }
+    } catch (error) {
+      setMessages(prev => [...prev, { role: "assistant", content: "Failed to send emails." }]);
     }
   };
 
@@ -126,6 +145,19 @@ export default function Chatbot() {
                 {m.content}
                 {m.image && (
                   <img src={m.image} alt="Generated flier" style={{ width: "100%", marginTop: "10px", borderRadius: "8px" }} />
+                )}
+                {m.action === "draft-email" && m.data && (
+                  <div style={{ marginTop: "12px", padding: "10px", border: "1px solid var(--line)", borderRadius: "8px", background: "white" }}>
+                    <div style={{ fontSize: "12px", fontWeight: "bold", marginBottom: "4px" }}>Email Draft:</div>
+                    <div style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "8px" }}>Subject: {m.data.subject}</div>
+                    <button
+                      className="primary-button"
+                      style={{ fontSize: "12px", minHeight: "28px", width: "100%" }}
+                      onClick={() => sendEmail(m.data)}
+                    >
+                      Send Now
+                    </button>
+                  </div>
                 )}
               </div>
             ))}

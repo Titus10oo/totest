@@ -57,8 +57,13 @@ export default function Home() {
     const handleNavigate = (e) => {
       if (e.detail) setView(e.detail);
     };
+    const handleRefresh = () => loadEvents();
     window.addEventListener("amanchi-navigate", handleNavigate);
-    return () => window.removeEventListener("amanchi-navigate", handleNavigate);
+    window.addEventListener("amanchi-refresh-events", handleRefresh);
+    return () => {
+      window.removeEventListener("amanchi-navigate", handleNavigate);
+      window.removeEventListener("amanchi-refresh-events", handleRefresh);
+    };
   }, []);
 
   const [filter, setFilter] = useState("all");
