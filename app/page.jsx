@@ -52,6 +52,15 @@ const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 
 export default function Home() {
   const [view, setView] = useState("overview");
+
+  useEffect(() => {
+    const handleNavigate = (e) => {
+      if (e.detail) setView(e.detail);
+    };
+    window.addEventListener("amanchi-navigate", handleNavigate);
+    return () => window.removeEventListener("amanchi-navigate", handleNavigate);
+  }, []);
+
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [compact, setCompact] = useState(false);
