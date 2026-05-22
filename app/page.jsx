@@ -140,7 +140,8 @@ export default function Home() {
 
   const addEvent = async (event) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const response = await fetch("/api/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -155,7 +156,7 @@ export default function Home() {
 
     setEvents((current) => [result.event, ...current]);
     setStatus("Event draft saved to the backend.");
-    event.currentTarget.reset();
+    form.reset();
     setShowModal(false);
     setView("events");
   };
