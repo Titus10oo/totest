@@ -52,10 +52,25 @@ const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 
 export default function Home() {
   const [view, setView] = useState("overview");
+
+  useEffect(() => {
+    const handleNavigate = (e) => {
+      if (e.detail) setView(e.detail);
+    };
+    const handleRefresh = () => loadEvents();
+    window.addEventListener("amanchi-navigate", handleNavigate);
+    window.addEventListener("amanchi-refresh-events", handleRefresh);
+    return () => {
+      window.removeEventListener("amanchi-navigate", handleNavigate);
+      window.removeEventListener("amanchi-refresh-events", handleRefresh);
+    };
+  }, []);
+
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [compact, setCompact] = useState(false);
   const [events, setEvents] = useState([]);
+  const [funnelData, setFunnelData] = useState([]);
   const [user, setUser] = useState(null);
   const [permissions, setPermissions] = useState([]);
   const [status, setStatus] = useState("Loading workspace...");
@@ -74,6 +89,7 @@ export default function Home() {
 
     if (data.user) {
       await loadEvents();
+      await loadAnalytics();
     } else {
       setStatus("Sign in to manage Amanchi Events.");
     }
@@ -90,6 +106,14 @@ export default function Home() {
 
     setEvents(data.events);
     setStatus("Workspace synced.");
+  }
+
+  async function loadAnalytics() {
+    const response = await fetch("/api/analytics/funnel");
+    const data = await response.json();
+    if (response.ok) {
+      setFunnelData(data.funnel);
+    }
   }
 
   const filteredEvents = useMemo(() => {
@@ -141,10 +165,14 @@ export default function Home() {
   const addEvent = async (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const payload = Object.fromEntries(data);
+    // Mock cover image URL for prototype demonstration
+    payload.coverImageUrl = "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800&q=80";
+
     const response = await fetch("/api/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(data))
+      body: JSON.stringify(payload)
     });
     const result = await response.json();
 
@@ -168,10 +196,10 @@ export default function Home() {
     <div className={`app-shell ${compact ? "compact" : ""}`}>
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">
-          <div className="brand-mark" aria-hidden="true">A</div>
+          <div className="brand-mark" style={{ background: "var(--ink)", color: "var(--accent)" }} aria-hidden="true">A</div>
           <div>
-            <strong>Amanchi</strong>
-            <span>Event OS</span>
+            <strong style={{ letterSpacing: "-0.02em" }}>Amanchi</strong>
+            <span style={{ fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>Event OS</span>
           </div>
         </div>
 
@@ -184,11 +212,12 @@ export default function Home() {
           ))}
         </nav>
 
-        <div className="plan-card">
-          <span>{user.role.replace("_", " ")} access</span>
-          <strong>{user.name}</strong>
-          <div className="meter"><span style={{ width: "72%" }} /></div>
-          <button className="secondary-button" onClick={logout}>Sign out</button>
+        <div className="plan-card" style={{ border: "none", padding: "0" }}>
+          <div style={{ padding: "12px", background: "var(--panel-soft)", borderRadius: "var(--radius)", marginBottom: "12px" }}>
+            <span style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase" }}>{user.role.replace("_", " ")}</span>
+            <strong style={{ display: "block", fontSize: "14px", marginTop: "4px" }}>{user.name}</strong>
+          </div>
+          <button className="secondary-button" style={{ width: "100%", fontSize: "13px" }} onClick={logout}>Sign out</button>
         </div>
       </aside>
 
@@ -210,7 +239,7 @@ export default function Home() {
 
         <section className="workspace">
           <StatusBar user={user} permissions={permissions} status={status} />
-          {view === "overview" && <Overview events={events} setView={setView} />}
+          {view === "overview" && <Overview events={events} funnelData={funnelData} setView={setView} />}
           {view === "events" && <EventsView events={filteredEvents} filter={filter} setFilter={setFilter} openModal={() => setShowModal(true)} canCreateEvents={canCreateEvents} />}
           {view === "guests" && <GuestsView query={query} />}
           {view === "campaigns" && <CampaignsView />}
@@ -221,53 +250,64 @@ export default function Home() {
       </main>
 
       {showModal && (
-        <div className="modal-backdrop" role="presentation">
-          <form className="modal-panel" onSubmit={addEvent}>
-            <div className="modal-header">
+        <div className="modal-backdrop" role="presentation" style={{ backdropFilter: "blur(4px)", background: "rgba(0,0,0,0.4)" }}>
+          <form className="modal-panel" onSubmit={addEvent} style={{ maxWidth: "520px" }}>
+            <div className="modal-header" style={{ marginBottom: "24px" }}>
               <div>
                 <p className="eyebrow">New event</p>
-                <h2>Create an event</h2>
+                <h2 style={{ fontSize: "24px", fontWeight: 700 }}>Create an Event</h2>
               </div>
-              <button className="icon-button" type="button" aria-label="Close" onClick={() => setShowModal(false)}>x</button>
+              <button className="icon-button" type="button" aria-label="Close" onClick={() => setShowModal(false)} style={{ border: "none", background: "transparent", fontSize: "20px" }}>×</button>
             </div>
+
+            <div style={{ marginBottom: "24px" }}>
+              <div className="event-card-cover" style={{ height: "160px", marginBottom: "0", cursor: "pointer" }}>
+                <span>+ Add Cover Image</span>
+              </div>
+            </div>
+
             <div className="form-grid">
               <label>
-                Event title
-                <input name="title" required placeholder="Founders Breakfast Lagos" />
+                Event Title
+                <input name="title" required placeholder="e.g. Founders Breakfast Lagos" style={{ height: "48px" }} />
               </label>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                <label>
+                  Date
+                  <input name="date" type="date" required style={{ height: "48px" }} />
+                </label>
+                <label>
+                  Format
+                  <select name="format" style={{ height: "48px" }}>
+                    <option>In-person</option>
+                    <option>Online</option>
+                    <option>Hybrid</option>
+                    <option>Multi-session</option>
+                  </select>
+                </label>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                <label>
+                  Capacity
+                  <input name="capacity" type="number" min="10" defaultValue="120" style={{ height: "48px" }} />
+                </label>
+                <label>
+                  Price
+                  <input name="price" type="number" min="0" defaultValue="0" style={{ height: "48px" }} />
+                </label>
+              </div>
               <label>
-                Format
-                <select name="format">
-                  <option>Hybrid</option>
-                  <option>In-person</option>
-                  <option>Online</option>
-                  <option>Multi-session</option>
-                </select>
-              </label>
-              <label>
-                Date
-                <input name="date" type="date" required />
-              </label>
-              <label>
-                Capacity
-                <input name="capacity" type="number" min="10" defaultValue="120" />
-              </label>
-              <label>
-                Ticket price
-                <input name="price" type="number" min="0" defaultValue="0" />
-              </label>
-              <label>
-                Approval
-                <select name="approval">
+                Registration Approval
+                <select name="approval" style={{ height: "48px" }}>
                   <option>Auto-approve</option>
                   <option>Manual review</option>
                   <option>Domain rules</option>
                 </select>
               </label>
             </div>
-            <div className="modal-footer">
-              <button className="secondary-button" type="button" onClick={() => setShowModal(false)}>Cancel</button>
-              <button className="primary-button" type="submit">Publish draft</button>
+            <div className="modal-footer" style={{ marginTop: "32px" }}>
+              <button className="secondary-button" type="button" onClick={() => setShowModal(false)} style={{ border: "none" }}>Cancel</button>
+              <button className="primary-button" type="submit" style={{ minHeight: "48px", padding: "0 32px" }}>Create Event</button>
             </div>
           </form>
         </div>
@@ -276,7 +316,7 @@ export default function Home() {
   );
 }
 
-function Overview({ events, setView }) {
+function Overview({ events, funnelData, setView }) {
   const registrations = events.reduce((sum, event) => sum + event.registrations, 0);
   const revenue = events.reduce((sum, event) => sum + event.revenue, 0);
   const capacity = events.reduce((sum, event) => sum + event.capacity, 0);
@@ -326,7 +366,7 @@ function Overview({ events, setView }) {
         <div className="canvas-panel">
           <p className="eyebrow">Conversion</p>
           <h2>Registration funnel</h2>
-          <Funnel />
+          <Funnel data={funnelData} />
         </div>
       </section>
     </>
@@ -338,32 +378,36 @@ function LoginScreen({ status, onLogin }) {
     <main className="login-screen">
       <section className="login-panel">
         <div className="brand login-brand">
-          <div className="brand-mark" aria-hidden="true">A</div>
-          <div>
+          <div className="brand-mark" style={{ background: "var(--ink)", color: "var(--accent)" }} aria-hidden="true">A</div>
+          <div style={{ textAlign: "left" }}>
             <strong>Amanchi</strong>
             <span>Event OS</span>
           </div>
         </div>
-        <p className="eyebrow">Workspace sign in</p>
-        <h1>Manage events with roles, sessions, guests, campaigns, and revenue controls.</h1>
+        <div style={{ textAlign: "center", marginBottom: "32px" }}>
+          <p className="eyebrow">Workspace sign in</p>
+          <h1 style={{ fontSize: "24px", marginTop: "8px" }}>Manage your events with ease.</h1>
+        </div>
         <form className="login-form" onSubmit={onLogin}>
           <label>
             Email
-            <input name="email" type="email" defaultValue="titusemma2017@gmail.com" required />
+            <input name="email" type="email" defaultValue="titusemma2017@gmail.com" required style={{ marginTop: "4px" }} />
           </label>
           <label>
             Password
-            <input name="password" type="password" defaultValue="amanchi-owner" required />
+            <input name="password" type="password" defaultValue="amanchi-owner" required style={{ marginTop: "4px" }} />
           </label>
-          <button className="primary-button" type="submit">Sign in</button>
+          <button className="primary-button" type="submit" style={{ minHeight: "48px", marginTop: "8px" }}>Sign in</button>
         </form>
         <div className="demo-accounts">
           <strong>Demo roles</strong>
-          <span>Owner: titusemma2017@gmail.com / amanchi-owner</span>
-          <span>Manager: manager@amanchi.test / amanchi-manager</span>
-          <span>Check-in: checkin@amanchi.test / amanchi-checkin</span>
+          <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "8px", fontSize: "12px" }}>
+            <span>Owner: titusemma2017@gmail.com / amanchi-owner</span>
+            <span>Manager: manager@amanchi.test / amanchi-manager</span>
+            <span>Check-in: checkin@amanchi.test / amanchi-checkin</span>
+          </div>
         </div>
-        <p className="status-text">{status}</p>
+        <p className="status-text" style={{ textAlign: "center", marginTop: "24px" }}>{status}</p>
       </section>
     </main>
   );
@@ -561,30 +605,43 @@ function IntegrationsView() {
 function EventCard({ event }) {
   const ratio = Math.min(100, Math.round((event.registrations / event.capacity) * 100));
   return (
-    <article className="item-card">
-      <header>
-        <div>
-          <h3>{event.title}</h3>
-          <div className="meta-row"><span>{event.date}</span><span>{event.city}</span><span>{event.format}</span></div>
+    <article className="item-card" style={{ padding: "0", overflow: "hidden" }}>
+      <div className="event-card-cover" style={{ height: "120px", margin: "0", border: "none", borderRadius: "0", background: event.coverImageUrl ? `url(${event.coverImageUrl})` : "var(--accent-soft)", backgroundSize: "cover", backgroundPosition: "center" }}>
+        {!event.coverImageUrl && event.title[0]}
+      </div>
+      <div style={{ padding: "16px" }}>
+        <header style={{ marginBottom: "12px" }}>
+          <div style={{ flex: 1 }}>
+            <h3 style={{ fontSize: "18px", fontWeight: 700, marginBottom: "4px" }}>{event.title}</h3>
+            <div className="meta-row"><span>{event.date}</span><span>{event.city}</span></div>
+          </div>
+          <span className={`badge ${event.status === "Live" ? "green" : "yellow"}`} style={{ alignSelf: "flex-start" }}>{event.status}</span>
+        </header>
+        <div className="progress-row" style={{ marginBottom: "16px" }}>
+          <div style={{ marginBottom: "4px" }}><span>{event.registrations}/{event.capacity} registered</span><strong>{ratio}%</strong></div>
+          <div className="progress"><span style={{ width: `${ratio}%` }} /></div>
         </div>
-        <span className={`badge ${event.status === "Live" ? "green" : "yellow"}`}>{event.status}</span>
-      </header>
-      <div className="progress-row">
-        <div><span>{event.registrations}/{event.capacity} registered</span><strong>{ratio}%</strong></div>
-        <div className="progress"><span style={{ width: `${ratio}%` }} /></div>
+        <div className="meta-row" style={{ marginBottom: "16px", fontSize: "12px" }}>
+          <span>{currency.format(event.revenue)}</span>
+          <span>•</span>
+          <span>{event.waitlist} waitlist</span>
+          <span>•</span>
+          <span>{event.sessions} session{event.sessions > 1 ? "s" : ""}</span>
+        </div>
+        <button className="secondary-button" style={{ width: "100%", fontWeight: 600 }}>Manage Event</button>
       </div>
-      <div className="meta-row">
-        <span>{currency.format(event.revenue)}</span>
-        <span>{event.waitlist} waitlist</span>
-        <span>{event.sessions} session{event.sessions > 1 ? "s" : ""}</span>
-      </div>
-      <button className="secondary-button">Open event</button>
     </article>
   );
 }
 
 function Stat({ label: labelText, value, delta }) {
-  return <article className="stat-card"><span>{labelText}</span><strong>{value}</strong><p className="delta">{delta}</p></article>;
+  return (
+    <article className="stat-card" style={{ border: "1px solid var(--line)", background: "var(--bg)", boxShadow: "none" }}>
+      <span style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>{labelText}</span>
+      <strong style={{ display: "block", fontSize: "28px", fontWeight: 800, marginTop: "8px", letterSpacing: "-0.02em" }}>{value}</strong>
+      <p className="delta" style={{ color: "var(--accent-strong)", fontSize: "12px", marginTop: "8px", fontWeight: 600 }}>{delta}</p>
+    </article>
+  );
 }
 
 function TimelineStep({ step, title, body, status }) {
@@ -643,18 +700,18 @@ function CampaignColumn({ status }) {
   );
 }
 
-function Funnel() {
-  const rows = [
-    ["Page views", "31,240", 100],
-    ["Registration starts", "8,410", 64],
-    ["Questions completed", "7,530", 57],
-    ["Checkout completed", "3,560", 42]
+function Funnel({ data = [] }) {
+  const rows = data.length > 0 ? data : [
+    { label: "Page views", value: "31,240", percentage: 100 },
+    { label: "Registration starts", value: "8,410", percentage: 64 },
+    { label: "Questions completed", value: "7,530", percentage: 57 },
+    { label: "Checkout completed", value: "3,560", percentage: 42 }
   ];
 
-  return rows.map(([labelText, value, width]) => (
-    <div className="progress-row funnel-row" key={labelText}>
-      <div><span>{labelText}</span><strong>{value}</strong></div>
-      <div className="progress"><span style={{ width: `${width}%` }} /></div>
+  return rows.map((row) => (
+    <div className="progress-row funnel-row" key={row.label}>
+      <div><span>{row.label}</span><strong>{typeof row.value === "number" ? row.value.toLocaleString() : row.value}</strong></div>
+      <div className="progress"><span style={{ width: `${row.percentage}%` }} /></div>
     </div>
   ));
 }

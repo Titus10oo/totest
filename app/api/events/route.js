@@ -34,7 +34,8 @@ export async function POST(request) {
       sessions: data.format === "Multi-session" ? 4 : 1,
       conversion: 0,
       source: "New",
-      createdBy: user.id
+      createdBy: user.id,
+      coverImageUrl: data.coverImageUrl || null
     };
 
     if (!event.title || !event.date) {
